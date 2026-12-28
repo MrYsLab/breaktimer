@@ -1,0 +1,36 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Packaging / editable install artifacts
+*.egg-info/
+.eggs/
+build/
+dist/
+*.whl
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDEs (PyCharm / VS Code)
+.idea/
+.vscode/
+
+# OS metadata (Linux / macOS / Windows)
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+*~
+
+# Local environment / logs
+.env
+*.log

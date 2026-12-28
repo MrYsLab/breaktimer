@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "breaktimer"
+version = "0.1.0"
+description = "Cross-platform Tkinter break reminder timer"
+requires-python = ">=3.12"
+dependencies = [
+    "pygame",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["breaktimer*"]
+
+[tool.setuptools.package-data]
+breaktimer = [
+    "alert.mp3",
+    "assets/*.png",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
