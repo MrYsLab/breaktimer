@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from importlib.resources import as_file, files
 import sys
 import time
 import tkinter as tk
@@ -30,6 +31,7 @@ except ImportError:  # pragma: no cover - environment dependent
 MIN_INTERVAL_SECONDS: Final[int] = 60          # 1 minute
 MAX_INTERVAL_SECONDS: Final[int] = 4 * 3600    # 4 hours
 TICK_MS: Final[int] = 250                      # UI refresh interval
+PACKAGE_NAME: Final[str] = "breaktimer"
 
 
 class SoundPlayer:
@@ -44,7 +46,7 @@ class SoundPlayer:
         """Initialize the mixer, recording any failure instead of raising."""
         self.available: bool = False
         self.error_message: str = ""
-        self._sound_path: Path | None = None
+        self._sound_label: str = ""
         if pygame is None:
             self.error_message = "pygame is not installed (pip install pygame)."
             return
@@ -70,13 +72,38 @@ class SoundPlayer:
         except pygame.error as exc:
             self.error_message = f"Could not load '{path.name}': {exc}"
             return False
-        self._sound_path = path
+        self._sound_label = path.name
         self.error_message = ""
         return True
 
+    def load_packaged_default(self, resource_name: str = "alert.mp3") -> str | None:
+        """Load the default alert sound bundled inside the package.
+
+        Args:
+            resource_name: Relative resource name under ``breaktimer``.
+
+        Returns:
+            The loaded resource display name on success, or ``None`` if
+            unavailable or failed.
+        """
+        if not self.available or pygame is None:
+            return None
+        resource = files(PACKAGE_NAME).joinpath(resource_name)
+        if not resource.is_file():
+            return None
+        try:
+            with as_file(resource) as sound_path:
+                pygame.mixer.music.load(str(sound_path))
+        except (OSError, pygame.error) as exc:
+            self.error_message = f"Could not load '{resource_name}': {exc}"
+            return None
+        self._sound_label = resource_name
+        self.error_message = ""
+        return resource_name
+
     def play(self) -> None:
         """Play the loaded sound once, without blocking."""
-        if not self.available or self._sound_path is None or pygame is None:
+        if not self.available or not self._sound_label or pygame is None:
             return
         try:
             pygame.mixer.music.play()
@@ -179,7 +206,6 @@ class BreakReminderApp:
                 "The timer will still work, but no alert sound can play.",
             )
 
-    # breaktimer/breaktimer.py  (add as a public method on BreakReminderApp)
     def set_sound_file(self, path: Path) -> None:
         """Load and display an alert sound file.
 
@@ -190,6 +216,24 @@ class BreakReminderApp:
             self._sound_label_var.set(f"Sound: {path.name}")
         else:
             messagebox.showerror("Sound error", self._sound.error_message)
+
+    def use_packaged_default_sound(self, resource_name: str = "alert.mp3") -> bool:
+        """Load the default alert sound bundled inside the package.
+
+        Args:
+            resource_name: Relative resource name under ``breaktimer``.
+
+        Returns:
+            ``True`` if the bundled sound loaded successfully.
+        """
+        loaded_name = self._sound.load_packaged_default(resource_name)
+        if loaded_name is not None:
+            self._sound_label_var.set(f"Sound: {loaded_name}")
+            return True
+        if self._sound.error_message:
+            messagebox.showerror("Sound error", self._sound.error_message)
+        return False
+
     # -------------------------------------------------------------- helpers
 
     def _interval_seconds(self) -> int:
@@ -294,7 +338,7 @@ class BreakReminderApp:
     def _fire_and_rearm(self) -> None:
         """Play the alert sound and automatically restart the countdown."""
         self._sound.play()
-        self._show_break_notification()   # <-- add this line
+        self._show_break_notification()
         total = int(round(self._interval_seconds())) or MIN_INTERVAL_SECONDS
         self._set_interval_seconds(total)
         self._remaining_s = float(total)
@@ -359,11 +403,21 @@ class BreakReminderApp:
         )
         if not path_str:
             return
-        path = Path(path_str)
-        if self._sound.load(path):
-            self._sound_label_var.set(f"Sound: {path.name}")
-        else:
-            messagebox.showerror("Sound error", self._sound.error_message)
+        self.set_sound_file(Path(path_str))
+
+
+def _apply_packaged_icon(root: tk.Tk) -> None:
+    """Attach the bundled PNG window icon if available."""
+    icon_resource = files(PACKAGE_NAME).joinpath("assets", "breaktimer.png")
+    if not icon_resource.is_file():
+        return
+    try:
+        with as_file(icon_resource) as icon_path:
+            icon = tk.PhotoImage(file=str(icon_path))
+    except (OSError, tk.TclError):
+        return
+    root.iconphoto(True, icon)
+    root._icon = icon  # type: ignore[attr-defined]
 
 
 def main() -> int:
@@ -379,23 +433,16 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    # breaktimer/breaktimer.py  (replaces the tail of main())
-    # root = tk.Tk()
     root = tk.Tk(className="breaktimer")
-    icon_path = Path(__file__).resolve().parent / "assets" / "breaktimer.png"
-    if icon_path.exists():
-        icon = tk.PhotoImage(file=str(icon_path))
-        root.iconphoto(True, icon)
-        root._icon = icon
+    _apply_packaged_icon(root)
+
     player = SoundPlayer()
     app = BreakReminderApp(root, player)
 
     if args.sound is not None:
         app.set_sound_file(args.sound)
     else:
-        default_sound = Path(__file__).resolve().parent / "alert.mp3"
-        if default_sound.is_file():
-            app.set_sound_file(default_sound)
+        app.use_packaged_default_sound()
 
     root.mainloop()
     return 0
