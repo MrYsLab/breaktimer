@@ -4,27 +4,29 @@ A lightweight, cross-platform desktop break reminder timer built with Python, Tk
 
 ## Features
 
-* Simple desktop GUI using standard-library `tkinter`
-* Audio break alerts via `pygame`
-* Editable package install (`python -m breaktimer`)
-* Automated asset integrity tests with `pytest` (icon PNG header and SHA-256 audio consistency)
-* GNOME desktop launcher support with proper Dock pinning (`StartupWMClass=breaktimer`)
+- Simple desktop GUI using standard-library `tkinter`
+- Audio break alerts via `pygame`
+- Editable package install (`python -m breaktimer`)
+- Automated asset integrity tests with `pytest` (icon PNG header and SHA-256 audio consistency)
+- GNOME desktop launcher support with proper Dock pinning (`StartupWMClass=breaktimer`)
 
 ## Requirements
 
-* Python 3.12+ (tested on Python 3.14)
-* `tkinter` (bundled on Windows/macOS; on Ubuntu/Debian install `python3-tk` if missing)
-* `pygame`
-* `pytest` (optional, for running tests)
+- Python 3.12+ (tested on Python 3.14)
+- `tkinter` (bundled on Windows/macOS; on Ubuntu/Debian install `python3-tk` if missing)
+- `pygame`
+- `pytest` (optional, for running tests)
 
 ## Installation
 
-Clone the repository and create a virtual environment:
+Clone the repository and enter it before creating your virtual environment:
 
 ```bash
 git clone [https://github.com/](https://github.com/)<your-username>/breaktimer.git
 cd breaktimer
 ```
+
+Make sure your shell remains inside `breaktimer` (the directory containing `pyproject.toml`) for the steps below so `.venv` and `pip install -e ".[dev]"` target the repository rather than your home folder.
 
 ### Linux / macOS
 
