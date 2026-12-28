@@ -22,7 +22,7 @@ A lightweight, cross-platform desktop break reminder timer built with Python, Tk
 Clone the repository and enter it before creating your virtual environment:
 
 ```bash
-git clone https://github.com/<your-username>/breaktimer.git
+git clone https://github.com/MrYsLab/breaktimer.git
 cd breaktimer
 ```
 
