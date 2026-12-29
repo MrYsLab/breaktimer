@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Break Reminder
+Comment=Cross-platform Tkinter break reminder timer
+# Point Exec at your virtualenv's python (or installed breaktimer binary) so
+# desktop launchers find the package even if ~/.local/bin is not in GUI PATH.
+Exec=/path/to/breaktimer/.venv/bin/python -m breaktimer
+# Point Icon at a real filesystem PNG (desktop entries do not read inside wheels).
+Icon=/path/to/breaktimer/breaktimer/assets/breaktimer.png
+Terminal=false
+Categories=Utility;Clock;
+StartupNotify=true
+StartupWMClass=breaktimer

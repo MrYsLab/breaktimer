@@ -14,22 +14,23 @@ A lightweight, cross-platform break reminder timer built with Python's bundled T
 
 - **Python:** 3.12 or newer (with Tkinter installed)
 - **OS Audio Backend** (no extra Python packages needed):
-  - **macOS:** `afplay` (built in)
+  - **macOS:** `afplay` (built in; real-hardware macOS testing is best-effort)
   - **Windows 11:** PowerShell + `System.Windows.Media.MediaPlayer` (built in)
   - **Linux:** One of `ffplay`, `mpg123`, `cvlc`, `paplay`, or `aplay` on `PATH`
     - *Tip:* For `.mp3` playback on Linux, install `ffmpeg` (for `ffplay`), `mpg123`, or `vlc` (for `cvlc`).
 
 ## Installation
 
-### Standard install
+Clone the repository and enter it before creating your virtual environment:
 
 ```bash
-pip install breaktimer
+git clone [https://github.com/MrYsLab/breaktimer.git](https://github.com/MrYsLab/breaktimer.git)
+cd breaktimer
 ```
 
-### Editable / development install
+Make sure your shell remains inside `breaktimer` (the directory containing `pyproject.toml`) for the steps below so `.venv` and `pip install -e ".[dev]"` target the repository rather than your home folder.
 
-#### Linux & macOS
+### Linux & macOS
 
 ```bash
 python3 -m venv .venv
@@ -38,7 +39,7 @@ python -m pip install --upgrade pip setuptools
 python -m pip install -e ".[dev]"
 ```
 
-#### Windows 11 (PowerShell)
+### Windows 11 (PowerShell)
 
 ```powershell
 py -m venv .venv
@@ -47,7 +48,7 @@ python -m pip install --upgrade pip setuptools
 python -m pip install -e ".[dev]"
 ```
 
-> **Windows 11 copy-paste note:** When pasting multi-line blocks into PowerShell or Windows Terminal, the last line sometimes waits without executing until you press **Enter**. If the final command appears to hang, press **Enter** once or run the commands one line at a time.
+> **Note:** If pasting all lines at once leaves the last command waiting, press **Enter** to run it (or paste one line at a time).
 
 ## Usage
 
@@ -61,6 +62,45 @@ Or pass a custom alert sound:
 
 ```bash
 python -m breaktimer --sound /path/to/alert.mp3
+```
+
+## Desktop Launchers
+
+`pip install` installs the Python package and entry points, but does not automatically create Desktop, Start Menu, or Dock shortcuts.
+
+### Linux
+
+Copy `packaging/breaktimer.desktop` to `~/.local/share/applications/breaktimer.desktop`, then update two lines to match your environment:
+
+- **`Exec=`**: Set this to the full path of your virtual environment's `python -m breaktimer` (or an installed `breaktimer` entry point), because graphical docks often do not inherit shell `PATH` edits.
+- **`Icon=`**: Set this to a real `.png` path on disk—such as a copy of `breaktimer/assets/breaktimer.png` placed in `~/.local/share/icons/hicolor/256x256/apps/breaktimer.png`—since desktop launchers cannot read icons inside a wheel or zip archive.
+
+```bash
+mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
+cp breaktimer/assets/breaktimer.png ~/.local/share/icons/hicolor/256x256/apps/breaktimer.png
+cp packaging/breaktimer.desktop ~/.local/share/applications/breaktimer.desktop
+update-desktop-database ~/.local/share/applications 2>/dev/null || true
+```
+
+### Windows 11
+
+From the `breaktimer` repository root in PowerShell, create a Desktop shortcut pointing to `pythonw.exe` (to avoid a console window):
+
+```powershell
+$root = (Get-Location).Path
+$pythonw = Join-Path $root ".venv\Scripts\pythonw.exe"
+$icon = Join-Path $root "packaging\breaktimer.ico"
+$desktop = [Environment]::GetFolderPath("Desktop")
+$lnkPath = Join-Path $desktop "Break Reminder.lnk"
+
+$shell = New-Object -ComObject WScript.Shell
+$shortcut = $shell.CreateShortcut($lnkPath)
+$shortcut.TargetPath = $pythonw
+$shortcut.Arguments = "-m breaktimer"
+$shortcut.WorkingDirectory = $root
+if (Test-Path $icon) { $shortcut.IconLocation = $icon }
+$shortcut.Description = "Cross-platform Tkinter break reminder timer"
+$shortcut.Save()
 ```
 
 ## Running Tests
@@ -82,6 +122,9 @@ breaktimer/
 │   ├── assets/
 │   │   └── breaktimer.png
 │   └── breaktimer.py
+├── packaging/
+│   ├── breaktimer.desktop
+│   └── breaktimer.ico
 ├── tests/
 │   ├── test_assets.py
 │   └── test_sound_player.py
