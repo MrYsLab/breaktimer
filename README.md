@@ -24,7 +24,7 @@ A lightweight, cross-platform break reminder timer built with Python's bundled T
 Clone the repository and enter it before creating your virtual environment:
 
 ```bash
-git clone [https://github.com/MrYsLab/breaktimer.git](https://github.com/MrYsLab/breaktimer.git)
+git clone https://github.com/MrYsLab/breaktimer.git
 cd breaktimer
 ```
 
