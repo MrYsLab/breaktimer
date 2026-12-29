@@ -16,8 +16,18 @@ A lightweight, cross-platform break reminder timer built with Python's bundled T
 - **OS Audio Backend** (no extra Python packages needed):
   - **macOS:** `afplay` (built in; real-hardware macOS testing is best-effort)
   - **Windows 11:** PowerShell + `System.Windows.Media.MediaPlayer` (built in)
-  - **Linux:** One of `ffplay`, `mpg123`, `cvlc`, `paplay`, or `aplay` on `PATH`
-    - *Tip:* For `.mp3` playback on Linux, install `ffmpeg` (for `ffplay`), `mpg123`, or `vlc` (for `cvlc`).
+  - **Linux:**  For `.mp3` playback on Linux, install `mpg123').
+- **Ubuntu Prerequisites:**
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential python3-dev libsdl2-dev libsdl2-mixer-dev 
+libsdl2-image-dev libsdl2-ttf-dev libfreetype6-dev mpg123
+```
+
+
+## Tested Environments
+
+Verified on desktop Linux, Windows 11, and macOS, including a QEMU guest running Ubuntu 26.04 LTS after installing `mpg123` for `.mp3` alert playback. Other distributions and VM setups may work as well, provided an MP3-capable player (`mpg123` or `ffplay`) is available.
 
 ## Installation
 
