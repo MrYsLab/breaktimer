@@ -1,117 +1,97 @@
-# BreakTimer
+# breaktimer
 
-A lightweight, cross-platform desktop break reminder timer built with Python, Tkinter, and Pygame.
+A lightweight, cross-platform break reminder timer built with Python's bundled Tkinter GUI and zero external Python audio dependencies.
 
 ## Features
 
-- Simple desktop GUI using standard-library `tkinter`
-- Audio break alerts via `pygame`
-- Editable package install (`python -m breaktimer`)
-- Automated asset integrity tests with `pytest` (icon PNG header and SHA-256 audio consistency)
-- GNOME desktop launcher support with proper Dock pinning (`StartupWMClass=breaktimer`)
+- **Cross-platform GUI:** Runs on Linux, Windows 11, and macOS with Python 3.12+ and Tkinter.
+- **No-hassle installation:** Uses OS-native audio playback via `subprocess`—no `pygame`, `pygame-ce`, SDL, or compiler toolchains required during `pip install`.
+- **Configurable intervals:** Set break intervals from 1 minute up to 4 hours.
+- **Non-blocking alerts:** Plays the bundled `alert.mp3` (or a custom `.mp3`, `.wav`, or `.ogg` file) and pops up a self-dismissing "Time To Take A Break!" notification window.
+- **Auto-rearming countdown:** Automatically restarts the timer after each alert, with Start / Pause / Resume controls.
 
 ## Requirements
 
-- Python 3.12+ (tested on Python 3.14)
-- `tkinter` (bundled on Windows/macOS; on Ubuntu/Debian install `python3-tk` if missing)
-- `pygame`
-- `pytest` (optional, for running tests)
+- **Python:** 3.12 or newer (with Tkinter installed)
+- **OS Audio Backend** (no extra Python packages needed):
+  - **macOS:** `afplay` (built in)
+  - **Windows 11:** PowerShell + `System.Windows.Media.MediaPlayer` (built in)
+  - **Linux:** One of `ffplay`, `mpg123`, `cvlc`, `paplay`, or `aplay` on `PATH`
+    - *Tip:* For `.mp3` playback on Linux, install `ffmpeg` (for `ffplay`), `mpg123`, or `vlc` (for `cvlc`).
 
 ## Installation
 
-Clone the repository and enter it before creating your virtual environment:
+### Standard install
 
 ```bash
-git clone https://github.com/MrYsLab/breaktimer.git
-cd breaktimer
+pip install breaktimer
 ```
 
-Make sure your shell remains inside `breaktimer` (the directory containing `pyproject.toml`) for the steps below so `.venv` and `pip install -e ".[dev]"` target the repository rather than your home folder.
+### Editable / development install
 
-### Linux / macOS
+#### Linux & macOS
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip setuptools
-pip install -e ".[dev]"
+python -m pip install --upgrade pip setuptools
+python -m pip install -e ".[dev]"
 ```
 
-### Windows (PowerShell)
+#### Windows 11 (PowerShell)
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip setuptools
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
+
+> **Windows 11 copy-paste note:** When pasting multi-line blocks into PowerShell or Windows Terminal, the last line sometimes waits without executing until you press **Enter**. If the final command appears to hang, press **Enter** once or run the commands one line at a time.
 
 ## Usage
 
-Run the application from anywhere once installed in your virtual environment:
+Run the application as a module:
 
 ```bash
 python -m breaktimer
 ```
 
-## Linux (GNOME) Desktop Integration
-
-To pin BreakTimer to the GNOME Dock with its own icon, create `~/.local/share/applications/breaktimer.desktop`:
-
-```ini
-[Desktop Entry]
-Type=Application
-Name=BreakTimer
-Comment=Break Reminder timer
-Exec=/path/to/breaktimer/.venv/bin/python -m breaktimer
-Path=/path/to/breaktimer
-Icon=/path/to/breaktimer/breaktimer/assets/breaktimer.png
-Terminal=false
-Categories=Utility;Clock;
-StartupWMClass=breaktimer
-StartupNotify=true
-```
-
-Then validate and refresh your desktop database:
+Or pass a custom alert sound:
 
 ```bash
-desktop-file-validate ~/.local/share/applications/breaktimer.desktop
-update-desktop-database ~/.local/share/applications
-```
-
-## Project Structure
-
-```text
-breaktimer/
-├── breaktimer/
-│   ├── __main__.py          # Entrypoint for `python -m breaktimer`
-│   ├── alert.mp3            # Packaged alert sound
-│   └── assets/
-│       └── breaktimer.png   # Application icon
-├── sounds/
-│   └── alert.mp3            # Source copy verified against package asset
-├── tests/
-│   └── test_assets.py       # Asset existence, PNG header, and SHA-256 tests
-├── pyproject.toml           # Build metadata, package-data, and pytest config
-├── requirements.txt
-├── .gitignore
-└── README.md
+python -m breaktimer --sound /path/to/alert.mp3
 ```
 
 ## Running Tests
 
-Run the test suite from the project root:
+The unit test suite mocks platform detection, `shutil.which`, and `subprocess.Popen`, so it runs quickly without requiring audio hardware:
 
 ```bash
-.venv/bin/pytest
+pytest -q
 ```
 
-On Windows:
+## Project Layout
 
-```powershell
-.\.venv\Scripts\pytest
+```text
+breaktimer/
+├── breaktimer/
+│   ├── __init__.py
+│   ├── __main__.py
+│   ├── alert.mp3
+│   ├── assets/
+│   │   └── breaktimer.png
+│   └── breaktimer.py
+├── tests/
+│   ├── test_assets.py
+│   └── test_sound_player.py
+├── pyproject.toml
+├── README.md
+└── LICENSE
 ```
 
-## License
+## Troubleshooting
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+- **"No audio player found" on Linux:** Install an MP3-capable CLI player such as `mpg123` (`sudo apt install mpg123`) or `ffmpeg` (`sudo apt install ffmpeg`).
+- **Windows PowerShell blocks `Activate.ps1`:** Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then re-run `.\.venv\Scripts\Activate.ps1`.
+- **Linux missing Tkinter:** On Debian/Ubuntu, install `python3-tk` via `sudo apt install python3-tk`.

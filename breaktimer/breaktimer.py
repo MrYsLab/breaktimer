@@ -4,8 +4,8 @@
 """A cross-platform break reminder application.
 
 Runs on Linux, Windows 11, and macOS with Python 3.12+.
-Uses Tkinter (bundled with Python) for the GUI and pygame.mixer
-for MP3 playback.
+Uses Tkinter (bundled with Python) for the GUI and OS-native audio
+players via subprocess for non-blocking alert playback.
 
 Usage:
     python break_reminder.py [--sound PATH_TO_MP3]
@@ -15,17 +15,15 @@ from __future__ import annotations
 
 import argparse
 from importlib.resources import as_file, files
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import Final
-
-try:
-    import pygame
-except ImportError:  # pragma: no cover - environment dependent
-    pygame = None
 
 
 MIN_INTERVAL_SECONDS: Final[int] = 60          # 1 minute
@@ -34,27 +32,62 @@ TICK_MS: Final[int] = 250                      # UI refresh interval
 PACKAGE_NAME: Final[str] = "breaktimer"
 
 
+def _detect_linux_players() -> list[list[str]]:
+    """Return candidate command prefixes for audio playback on Linux."""
+    candidates: list[tuple[str, list[str]]] = [
+        ("ffplay", ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet"]),
+        ("mpg123", ["mpg123", "-q"]),
+        ("cvlc", ["cvlc", "--play-and-exit", "--intf", "dummy"]),
+        ("paplay", ["paplay"]),
+        ("aplay", ["aplay", "-q"]),
+    ]
+    return [cmd for exe, cmd in candidates if shutil.which(exe) is not None]
+
+
 class SoundPlayer:
-    """Cross-platform audio playback backed by ``pygame.mixer``.
+    """Cross-platform audio playback using OS-native CLI/API players.
 
     Attributes:
-        available: Whether the mixer initialized successfully.
+        available: Whether a usable playback backend was detected.
         error_message: Human-readable reason when unavailable.
     """
 
     def __init__(self) -> None:
-        """Initialize the mixer, recording any failure instead of raising."""
+        """Detect available audio playback support without raising."""
         self.available: bool = False
         self.error_message: str = ""
-        self._sound_label: str = ""
-        if pygame is None:
-            self.error_message = "pygame is not installed (pip install pygame)."
-            return
-        try:
-            pygame.mixer.init()
-            self.available = True
-        except pygame.error as exc:  # pragma: no cover - hardware dependent
-            self.error_message = f"Audio device unavailable: {exc}"
+        self._sound_path: Path | None = None
+        self._temp_sound_path: Path | None = None
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._linux_players: list[list[str]] = []
+
+        if sys.platform == "darwin":
+            if shutil.which("afplay") is not None:
+                self.available = True
+            else:
+                self.error_message = "afplay was not found on this macOS system."
+        elif sys.platform.startswith("win"):
+            if shutil.which("powershell") is not None or shutil.which("pwsh") is not None:
+                self.available = True
+            else:
+                self.error_message = "PowerShell was not found for Windows audio playback."
+        else:
+            self._linux_players = _detect_linux_players()
+            if self._linux_players:
+                self.available = True
+            else:
+                self.error_message = (
+                    "No audio player found (install ffplay, mpg123, vlc, or pulseaudio-utils)."
+                )
+
+    def _clear_temp_sound(self) -> None:
+        """Remove any temporary file extracted from package resources."""
+        if self._temp_sound_path is not None:
+            try:
+                self._temp_sound_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            self._temp_sound_path = None
 
     def load(self, path: Path) -> bool:
         """Load an audio file for playback.
@@ -63,16 +96,13 @@ class SoundPlayer:
             path: Filesystem path to the .mp3 (or other supported format).
 
         Returns:
-            ``True`` if the sound was loaded and is ready to play.
+            ``True`` if the file exists and is ready to play.
         """
-        if not self.available or pygame is None:
+        if not path.is_file():
+            self.error_message = f"Could not load '{path.name}': file not found."
             return False
-        try:
-            pygame.mixer.music.load(str(path))
-        except pygame.error as exc:
-            self.error_message = f"Could not load '{path.name}': {exc}"
-            return False
-        self._sound_label = path.name
+        self._clear_temp_sound()
+        self._sound_path = path
         self.error_message = ""
         return True
 
@@ -86,29 +116,86 @@ class SoundPlayer:
             The loaded resource display name on success, or ``None`` if
             unavailable or failed.
         """
-        if not self.available or pygame is None:
-            return None
         resource = files(PACKAGE_NAME).joinpath(resource_name)
         if not resource.is_file():
             return None
         try:
             with as_file(resource) as sound_path:
-                pygame.mixer.music.load(str(sound_path))
-        except (OSError, pygame.error) as exc:
+                suffix = Path(resource_name).suffix or ".mp3"
+                with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+                    tmp.write(sound_path.read_bytes())
+                    temp_path = Path(tmp.name)
+        except OSError as exc:
             self.error_message = f"Could not load '{resource_name}': {exc}"
             return None
-        self._sound_label = resource_name
+
+        self._clear_temp_sound()
+        self._temp_sound_path = temp_path
+        self._sound_path = temp_path
         self.error_message = ""
         return resource_name
 
+    def _build_command(self, sound_path: Path) -> list[str] | None:
+        """Build the platform-specific playback command for ``sound_path``."""
+        if sys.platform == "darwin":
+            return ["afplay", str(sound_path)]
+        if sys.platform.startswith("win"):
+            shell = shutil.which("pwsh") or shutil.which("powershell")
+            if shell is None:
+                return None
+            escaped = str(sound_path).replace("'", "''")
+            script = (
+                "Add-Type -AssemblyName presentationCore; "
+                "$player = New-Object System.Windows.Media.MediaPlayer; "
+                f"$player.Open([Uri]::new('{escaped}')); "
+                "$player.Play(); "
+                "Start-Sleep -Seconds 15"
+            )
+            return [shell, "-NoProfile", "-WindowStyle", "Hidden", "-Command", script]
+        if self._linux_players:
+            # Prefer players that handle MP3 first; fall back to first available.
+            for cmd in self._linux_players:
+                if sound_path.suffix.lower() != ".mp3" or cmd[0] in {"ffplay", "mpg123", "cvlc"}:
+                    return [*cmd, str(sound_path)]
+            return [*self._linux_players[0], str(sound_path)]
+        return None
+
     def play(self) -> None:
         """Play the loaded sound once, without blocking."""
-        if not self.available or not self._sound_label or pygame is None:
+        if not self.available or self._sound_path is None:
             return
+        cmd = self._build_command(self._sound_path)
+        if cmd is None:
+            return
+        self.stop()
         try:
-            pygame.mixer.music.play()
-        except pygame.error:  # pragma: no cover - hardware dependent
-            pass
+            creationflags = 0
+            if sys.platform.startswith("win") and hasattr(subprocess, "CREATE_NO_WINDOW"):
+                creationflags = subprocess.CREATE_NO_WINDOW
+            self._proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=creationflags,
+            )
+        except OSError as exc:  # pragma: no cover - hardware dependent
+            self.error_message = f"Playback failed: {exc}"
+
+    def stop(self) -> None:
+        """Stop any currently playing audio subprocess and clean up temp files."""
+        if self._proc is not None:
+            if self._proc.poll() is None:
+                try:
+                    self._proc.terminate()
+                except OSError:
+                    pass
+            self._proc = None
+
+    def close(self) -> None:
+        """Release audio resources and temporary files."""
+        self.stop()
+        self._clear_temp_sound()
 
 
 class BreakReminderApp:
@@ -131,7 +218,7 @@ class BreakReminderApp:
         self._root = root
         self._sound = sound_player
         self._state: str = "IDLE"
-        self._remaining_s: float = 60 * 60.0   # default: 15 minutes
+        self._remaining_s: float = 60 * 60.0   # default: 60 minutes
         self._deadline: float | None = None     # monotonic expiry while running
         self._after_id: str | None = None
         self._updating_choosers: bool = False
@@ -167,7 +254,6 @@ class BreakReminderApp:
         )
         self._minute_spin.grid(row=0, column=3, **pad)
 
-        # Spinboxes also fire on manual typing / arrow keys.
         for spin in (self._hour_spin, self._minute_spin):
             spin.bind("<<Increment>>", lambda _e: self._on_interval_changed())
             spin.bind("<<Decrement>>", lambda _e: self._on_interval_changed())
@@ -241,11 +327,7 @@ class BreakReminderApp:
         return (self._hours_var.get() * 3600) + (self._minutes_var.get() * 60)
 
     def _set_interval_seconds(self, total_s: int) -> None:
-        """Write a duration back into the hour/minute choosers.
-
-        Args:
-            total_s: Duration in whole minutes' worth of seconds.
-        """
+        """Write a duration back into the hour/minute choosers."""
         self._updating_choosers = True
         try:
             self._hours_var.set(total_s // 3600)
@@ -254,11 +336,7 @@ class BreakReminderApp:
             self._updating_choosers = False
 
     def _on_interval_changed(self) -> None:
-        """Clamp the interval to [1 minute, 4 hours] and apply it.
-
-        While paused (or idle), changing the interval starts a fresh timer
-        at the new duration, per the specification.
-        """
+        """Clamp the interval to [1 minute, 4 hours] and apply it."""
         if self._updating_choosers or self._state == "RUNNING":
             return
         total = self._interval_seconds()
@@ -272,14 +350,7 @@ class BreakReminderApp:
         self._refresh_display()
 
     def _format(self, seconds: float) -> str:
-        """Format a duration as ``HH:MM:SS``.
-
-        Args:
-            seconds: Non-negative remaining time in seconds.
-
-        Returns:
-            Zero-padded display string.
-        """
+        """Format a duration as ``HH:MM:SS``."""
         whole = int(seconds)
         return f"{whole // 3600:02d}:{(whole % 3600) // 60:02d}:{whole % 60:02d}"
 
@@ -349,16 +420,12 @@ class BreakReminderApp:
         self._schedule_tick()
 
     def _show_break_notification(self) -> None:
-        """Pop up a non-blocking 'take a break' window that self-dismisses.
-
-        The window auto-closes after 5 seconds. If a notification is
-        already showing, it is replaced rather than duplicated.
-        """
+        """Pop up a non-blocking 'take a break' window that self-dismisses."""
         if self._notification is not None:
             try:
                 self._notification.destroy()
             except tk.TclError:
-                pass  # already closed
+                pass
             self._notification = None
 
         win = tk.Toplevel(self._root)
@@ -388,11 +455,7 @@ class BreakReminderApp:
         """Cancel pending callbacks, release audio, and close the window."""
         if self._after_id is not None:
             self._root.after_cancel(self._after_id)
-        if self._sound.available and pygame is not None:
-            try:
-                pygame.mixer.quit()
-            except pygame.error:
-                pass
+        self._sound.close()
         self._root.destroy()
 
     def _choose_sound(self) -> None:
@@ -421,11 +484,7 @@ def _apply_packaged_icon(root: tk.Tk) -> None:
 
 
 def main() -> int:
-    """Entry point: parse arguments, build the GUI, and run the main loop.
-
-    Returns:
-        Process exit code (0 on normal termination).
-    """
+    """Entry point: parse arguments, build the GUI, and run the main loop."""
     parser = argparse.ArgumentParser(description="Break Reminder timer.")
     parser.add_argument(
         "--sound", type=Path, default=None,
