@@ -16,14 +16,12 @@ A lightweight, cross-platform break reminder timer built with Python's bundled T
 - **OS Audio Backend** (no extra Python packages needed):
   - **macOS:** `afplay` (built in; real-hardware macOS testing is best-effort)
   - **Windows 11:** PowerShell + `System.Windows.Media.MediaPlayer` (built in)
-  - **Linux:**  For `.mp3` playback on Linux, install `mpg123').
+  - **Linux:** Install `mpg123` (or `ffplay` from `ffmpeg`) for `.mp3` playback, and `python3-tk` if Tkinter is not already installed.
 - **Ubuntu Prerequisites:**
-```bash
-sudo apt-get update
-sudo apt-get install -y build-essential python3-dev libsdl2-dev libsdl2-mixer-dev 
-libsdl2-image-dev libsdl2-ttf-dev libfreetype6-dev mpg123
-```
 
+```bash
+sudo apt-get update && sudo apt-get install -y mpg123 python3-tk
+```
 
 ## Tested Environments
 
@@ -34,7 +32,7 @@ Verified on desktop Linux, Windows 11, and macOS, including a QEMU guest running
 Clone the repository and enter it before creating your virtual environment:
 
 ```bash
-git clone https://github.com/MrYsLab/breaktimer.git
+git clone [https://github.com/MrYsLab/breaktimer.git](https://github.com/MrYsLab/breaktimer.git)
 cd breaktimer
 ```
 
@@ -80,29 +78,30 @@ python -m breaktimer --sound /path/to/alert.mp3
 
 ### Linux
 
-Copy `packaging/breaktimer.desktop` to `~/.local/share/applications/breaktimer.desktop`, then update two lines to match your environment:
+From within the `breaktimer` repository directory:
 
-- **`Exec=`**: Set this to the full path of your virtual environment's `python -m breaktimer` (or an installed `breaktimer` entry point), because graphical docks often do not inherit shell `PATH` edits.
-- **`Path=`**: Set this to the real *breaktimer* directory.
-
-After saving the desktop file, execute the following bash script from within the 
-`breaktimer` directory:
+1. Copy the icon and desktop launcher template into your user directories:
 
 ```bash
 mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
 cp breaktimer/assets/breaktimer.png ~/.local/share/icons/hicolor/256x256/apps/breaktimer.png
 cp packaging/breaktimer.desktop ~/.local/share/applications/breaktimer.desktop
+```
+
+2. Edit `~/.local/share/applications/breaktimer.desktop` so these lines match your environment:
+
+- **`Exec=`**: Set this to the full path of your virtual environment's `python -m breaktimer` (or an installed `breaktimer` entry point), because graphical docks often do not inherit shell `PATH` edits.
+- **`Path=`**: Set this to your `breaktimer` repository directory (for example, `/home/<user>/breaktimer`).
+- **`Icon=`**: Set this to `breaktimer` (which resolves from `~/.local/share/icons/hicolor/256x256/apps/breaktimer.png`) or the full path to `breaktimer/assets/breaktimer.png`.
+
+3. Refresh the desktop and icon caches:
+
+```bash
+gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor 2>/dev/null || true
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 ```
 
-Now you should be able to choose the application from the Ubuntu App Grid (the gear icon 
-at lower 
-left of the screen):
-
-The application should launch, but it may take approximately 30 seconds for the icon to 
-appear in the dock. You can pin the icon to the dock if you wish so that it is 
-immediately available after each reboot.
-
+Now you should be able to launch **BreakTimer** from the Ubuntu App Grid (**Show Apps** button at the lower left of the screen). It may take a moment for the icon to appear in the dock, where you can pin it for quick access after each reboot.
 
 ### Windows 11
 
@@ -147,6 +146,10 @@ breaktimer/
 ├── packaging/
 │   ├── breaktimer.desktop
 │   └── breaktimer.ico
+├── prompts/
+│   └── opening_prompt.md
+├── system_spec/
+│   └── spec.md
 ├── tests/
 │   ├── test_assets.py
 │   └── test_sound_player.py
@@ -157,6 +160,6 @@ breaktimer/
 
 ## Troubleshooting
 
-- **"No audio player found" on Linux:** Install an MP3-capable CLI player such as `mpg123` (`sudo apt install mpg123`) or `ffmpeg` (`sudo apt install ffmpeg`).
+- **"No audio player found" on Linux:** Install an MP3-capable CLI player such as `mpg123` (`sudo apt install mpg123`) or `ffplay` (`sudo apt install ffmpeg`).
 - **Windows PowerShell blocks `Activate.ps1`:** Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then re-run `.\.venv\Scripts\Activate.ps1`.
 - **Linux missing Tkinter:** On Debian/Ubuntu, install `python3-tk` via `sudo apt install python3-tk`.
