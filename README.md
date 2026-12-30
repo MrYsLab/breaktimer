@@ -49,19 +49,6 @@ python -m pip install --upgrade pip setuptools
 python -m pip install -e ".[dev]"
 ```
 
-
-**Note:** On GNOME (especially under Wayland), launching BreakTimer from Show Apps may 
-take up to ~20 seconds before the icon attaches to the dock. Once the window opens, right-click its icon in the dock and choose Pin to Dash (or Add to Favorites), and keep StartupNotify=false in ~/.local/share/applications/breaktimer.desktop to avoid lingering launch indicators.
-
-Then validate and refresh your desktop database:
-
-```bash
-desktop-file-validate ~/.local/share/applications/breaktimer.desktop
-update-desktop-database ~/.local/share/applications
-```
-
-```
-
 ### Windows 11 (PowerShell)
 
 ```powershell
@@ -96,7 +83,9 @@ python -m breaktimer --sound /path/to/alert.mp3
 Copy `packaging/breaktimer.desktop` to `~/.local/share/applications/breaktimer.desktop`, then update two lines to match your environment:
 
 - **`Exec=`**: Set this to the full path of your virtual environment's `python -m breaktimer` (or an installed `breaktimer` entry point), because graphical docks often do not inherit shell `PATH` edits.
-- **`Icon=`**: Set this to a real `.png` path on disk—such as a copy of `breaktimer/assets/breaktimer.png` placed in `~/.local/share/icons/hicolor/256x256/apps/breaktimer.png`—since desktop launchers cannot read icons inside a wheel or zip archive.
+- **`Path=`**: Set this to the real *breaktimer* directory.
+
+After saving the desktop file, execute the following bash script:
 
 ```bash
 mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
@@ -105,28 +94,10 @@ cp packaging/breaktimer.desktop ~/.local/share/applications/breaktimer.desktop
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 ```
 
-To be able to choose the application from the Ubuntu App Grid (the gear icon at lower 
+Now you should be able to choose the application from the Ubuntu App Grid (the gear icon 
+at lower 
 left of the screen):
 
-```markdown
-Linux (GNOME) Desktop Integration
-
-To pin BreakTimer to the GNOME Dock with its own icon, create ~/.local/share/applications/breaktimer.desktop:
-
-```text
-[Desktop Entry]
-Type=Application
-Version=1.0
-Name=BreakTimer
-Comment=Cross-platform Tkinter break reminder timer
-Exec=/home/afy/breaktimer/.venv/bin/python -m breaktimer
-Path=/home/afy/breaktimer
-Icon=breaktimer
-Terminal=false
-Categories=Utility;Clock;
-StartupNotify=true
-StartupWMClass=breaktimer
-```
 
 ### Windows 11
 
