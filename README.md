@@ -2,6 +2,8 @@
 
 A lightweight, cross-platform break reminder timer built with Python's bundled Tkinter GUI and zero external Python audio dependencies.
 
+This is an experiment using the qwen4-35b-a3b:ud-iq3-xxs AI model.
+
 ## Features
 
 - **Cross-platform GUI:** Runs on Linux, Windows 11, and macOS with Python 3.12+ and Tkinter.
