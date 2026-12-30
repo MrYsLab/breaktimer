@@ -99,6 +99,10 @@ Now you should be able to choose the application from the Ubuntu App Grid (the g
 at lower 
 left of the screen):
 
+The application should launch, but it may take approximately 30 seconds for the icon to 
+appear in the dock. You can pin the icon to the dock if you wish so that it is 
+immediately available after each reboot.
+
 
 ### Windows 11
 
