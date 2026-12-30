@@ -85,7 +85,8 @@ Copy `packaging/breaktimer.desktop` to `~/.local/share/applications/breaktimer.d
 - **`Exec=`**: Set this to the full path of your virtual environment's `python -m breaktimer` (or an installed `breaktimer` entry point), because graphical docks often do not inherit shell `PATH` edits.
 - **`Path=`**: Set this to the real *breaktimer* directory.
 
-After saving the desktop file, execute the following bash script:
+After saving the desktop file, execute the following bash script from within the 
+`breaktimer` directory:
 
 ```bash
 mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
