@@ -49,6 +49,19 @@ python -m pip install --upgrade pip setuptools
 python -m pip install -e ".[dev]"
 ```
 
+
+**Note:** On GNOME (especially under Wayland), launching BreakTimer from Show Apps may 
+take up to ~20 seconds before the icon attaches to the dock. Once the window opens, right-click its icon in the dock and choose Pin to Dash (or Add to Favorites), and keep StartupNotify=false in ~/.local/share/applications/breaktimer.desktop to avoid lingering launch indicators.
+
+Then validate and refresh your desktop database:
+
+```bash
+desktop-file-validate ~/.local/share/applications/breaktimer.desktop
+update-desktop-database ~/.local/share/applications
+```
+
+```
+
 ### Windows 11 (PowerShell)
 
 ```powershell
@@ -90,6 +103,29 @@ mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
 cp breaktimer/assets/breaktimer.png ~/.local/share/icons/hicolor/256x256/apps/breaktimer.png
 cp packaging/breaktimer.desktop ~/.local/share/applications/breaktimer.desktop
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
+```
+
+To be able to choose the application from the Ubuntu App Grid (the gear icon at lower 
+left of the screen):
+
+```markdown
+Linux (GNOME) Desktop Integration
+
+To pin BreakTimer to the GNOME Dock with its own icon, create ~/.local/share/applications/breaktimer.desktop:
+
+```text
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=BreakTimer
+Comment=Cross-platform Tkinter break reminder timer
+Exec=/home/afy/breaktimer/.venv/bin/python -m breaktimer
+Path=/home/afy/breaktimer
+Icon=breaktimer
+Terminal=false
+Categories=Utility;Clock;
+StartupNotify=true
+StartupWMClass=breaktimer
 ```
 
 ### Windows 11
